@@ -81,7 +81,7 @@ export default {
   },
 
   downloadFile(link) {
-    return fileApiHelper.get("/download?link=" + link);
+    return fileApiHelper.get("/download?link=" + encodeURIComponent(link));
   },
 
   getCourses(params) {
