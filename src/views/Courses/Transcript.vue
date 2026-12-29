@@ -47,7 +47,6 @@ const courseColumns = [
     title: "課程名稱",
     dataIndex: "name",
     key: "name",
-    width: 200,
   },
   {
     title: "授課老師",

@@ -202,6 +202,33 @@ const courseService = {
     }
   },
 
+  // view_permission 只有 get-list 會回傳，且列表有分頁，需逐頁查找該課程
+  getViewPermission: async (courseId) => {
+    try {
+      let page = 1;
+      let totalPage = 1;
+
+      do {
+        const response = await courseApi.getCourses({
+          paged_info: { page, page_size: 30 },
+          ordering: { direction: "desc", field: "start_date" },
+        });
+        const { data, total_page } = response.data;
+        const course = data.courses.find((c) => c.course_id === courseId);
+
+        if (course) return Boolean(course.view_permission);
+
+        totalPage = total_page;
+        page += 1;
+      } while (page <= totalPage);
+    } catch (error) {
+      console.error(error);
+    }
+
+    // 查不到或查詢失敗時，僅開放受限內容
+    return false;
+  },
+
   getCourse: async (courseId) => {
     const params = {
       course_id: courseId,

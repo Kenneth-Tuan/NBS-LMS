@@ -195,9 +195,11 @@ onMounted(async () => {
             <!-- 剩餘名額顯示 -->
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'course_name'">
-                <span class="u-font-bold u-text-blue-500 u-text-nowrap">{{
-                  record.course_name
-                }}</span>
+                <div
+                  class="u-font-bold u-text-blue-500 u-min-w-10em u-break-words"
+                >
+                  {{ record.course_name }}
+                </div>
               </template>
 
               <template v-if="column.dataIndex === 'code'">
@@ -213,6 +215,7 @@ onMounted(async () => {
                     record.required_for_departments &&
                     record.required_for_departments.length > 0
                   "
+                  class="u-flex u-flex-col u-items-start u-gap-1"
                 >
                   <a-tag
                     v-for="requiredDepartment in record.required_for_departments"
@@ -228,15 +231,17 @@ onMounted(async () => {
               </template>
 
               <template v-if="column.dataIndex === 'timeDisplay'">
-                <a-tag
-                  v-for="schedule in record.weekly_schedule"
-                  :key="schedule.course_id"
-                  color="green"
-                  class="u-text-18px"
-                  >{{ schedule.week_day }} {{ schedule.start_time }}-{{
-                    schedule.end_time
-                  }}</a-tag
-                >
+                <div class="u-flex u-flex-col u-items-start u-gap-1">
+                  <a-tag
+                    v-for="schedule in record.weekly_schedule"
+                    :key="schedule.course_id"
+                    color="green"
+                    class="u-text-18px"
+                    >{{ schedule.week_day }} {{ schedule.start_time }}-{{
+                      schedule.end_time
+                    }}</a-tag
+                  >
+                </div>
               </template>
 
               <template v-if="column.dataIndex === 'enrollment_count'">
@@ -311,9 +316,11 @@ onMounted(async () => {
           >
             <template #bodyCell="{ column, record }">
               <template v-if="column.dataIndex === 'course_name'">
-                <span class="u-font-bold u-text-blue-500 u-text-nowrap">{{
-                  record.course_name
-                }}</span>
+                <div
+                  class="u-font-bold u-text-blue-500 u-min-w-10em u-break-words"
+                >
+                  {{ record.course_name }}
+                </div>
               </template>
 
               <template v-if="column.dataIndex === 'timeDisplay'">
@@ -422,37 +429,39 @@ const timeSlotMap = {
   11: { start: "20:30", end: "21:20" },
 };
 
+// 固定內容欄位：壓到最小寬度，剩餘空間留給課程名稱
+const compactColumn = "u-w-1% u-whitespace-nowrap";
+
 const selectedCoursesColumns = [
   {
     title: "課程名稱",
     dataIndex: "course_name",
     key: "course_name",
-    width: "25%",
   },
   {
     title: "教師",
     dataIndex: "teacher_name",
     key: "teacher_name",
-    width: "15%",
+    className: compactColumn,
   },
   {
     title: "上課時間",
     dataIndex: "timeDisplay",
     key: "timeDisplay",
-    width: "15%",
+    className: compactColumn,
   },
   {
     title: "學分",
     dataIndex: "credit",
     key: "credit",
-    width: "10%",
+    className: compactColumn,
     align: "center",
   },
   {
     title: "操作",
     dataIndex: "action",
     key: "action",
-    width: "10%",
+    className: compactColumn,
     align: "center",
   },
 ];
@@ -462,44 +471,43 @@ const availableCoursesColumns = [
     title: "課程名稱",
     dataIndex: "course_name",
     key: "course_name",
-    width: "25%",
   },
   {
     title: "課程編號",
     dataIndex: "code",
     key: "code",
-    width: "15%",
+    className: compactColumn,
   },
   {
     title: "必修科別",
     dataIndex: "required_for_departments",
     key: "required_for_departments",
-    width: "15%",
+    className: compactColumn,
   },
   {
     title: "教師",
     dataIndex: "teacher_name",
     key: "teacher_name",
-    width: "15%",
+    className: compactColumn,
   },
   {
     title: "上課時間",
     dataIndex: "timeDisplay",
     key: "timeDisplay",
-    width: "15%",
+    className: compactColumn,
   },
   {
     title: "學分",
     dataIndex: "credit",
     key: "credit",
-    width: "5%",
+    className: compactColumn,
     align: "center",
   },
   {
     title: "報名情況",
     dataIndex: "enrollment_count",
     key: "enrollment_count",
-    width: "15%",
+    className: compactColumn,
     align: "center",
     customRender: ({ record }) => {
       const remaining = record.enrollment_limit - record.enrollment_count;
@@ -510,7 +518,7 @@ const availableCoursesColumns = [
     title: "操作",
     dataIndex: "action",
     key: "action",
-    width: "5%",
+    className: compactColumn,
     align: "center",
   },
 ];

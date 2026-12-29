@@ -26,6 +26,8 @@ const { getApplicationList, getApplicationDetail } = applicationStore;
 const currentCourseId = ref(route.params.id);
 const currentCourse = ref(null);
 const loading = ref(false);
+// false 時僅能瀏覽課程基本資訊與課程教材/內容
+const canViewAll = ref(false);
 
 // --- Role Management ---
 const currentUserStudentId = ref(userProfile.value?.id || "s001");
@@ -131,7 +133,12 @@ const hasPendingApplications = computed(() => {
 onMounted(async () => {
   try {
     loading.value = true;
-    await getApplicationListWithDetail();
+    canViewAll.value = await courseService.getViewPermission(
+      currentCourseId.value,
+    );
+    if (canViewAll.value) {
+      await getApplicationListWithDetail();
+    }
     await fetchCourseData();
   } catch (error) {
     console.log(error);
@@ -180,7 +187,7 @@ onMounted(async () => {
 
         <a-tabs type="card">
           <!-- Application Tab -->
-          <a-tab-pane key="application" tab="請假申請">
+          <a-tab-pane v-if="canViewAll" key="application" tab="請假申請">
             <application-list
               :data="filteredApplications"
               @afterReview="getApplicationListWithDetail"
@@ -188,7 +195,7 @@ onMounted(async () => {
           </a-tab-pane>
 
           <!-- Announcements Tab -->
-          <a-tab-pane key="announcements" tab="公告/消息">
+          <a-tab-pane v-if="canViewAll" key="announcements" tab="公告/消息">
             <Announcements
               :course-id="currentCourseId"
               :announcements="announcements"
@@ -198,7 +205,7 @@ onMounted(async () => {
           </a-tab-pane>
 
           <!-- Assignments Tab -->
-          <a-tab-pane key="assignments" tab="作業管理">
+          <a-tab-pane v-if="canViewAll" key="assignments" tab="作業管理">
             <Assignments
               :current-course-id="currentCourseId"
               :is-teacher-or-creator="isTeacherOrCreator"
@@ -213,7 +220,7 @@ onMounted(async () => {
           </a-tab-pane>
 
           <!-- Gradebook Tab -->
-          <a-tab-pane key="gradebook" tab="成績簿">
+          <a-tab-pane v-if="canViewAll" key="gradebook" tab="成績簿">
             <Gradebook />
           </a-tab-pane>
 
@@ -223,13 +230,13 @@ onMounted(async () => {
               :course-id="currentCourseId"
               :materials="currentCourse.outlineFile"
               :current-course="currentCourse"
-              :is-teacher-or-creator="isTeacherOrCreator"
+              :is-teacher-or-creator="canViewAll && isTeacherOrCreator"
               @update="handleMaterialsUpdate"
             />
           </a-tab-pane>
 
           <!-- Student Roster Tab -->
-          <a-tab-pane key="roster" tab="學生名單">
+          <a-tab-pane v-if="canViewAll" key="roster" tab="學生名單">
             <StudentRoster
               :is-student="isStudent"
               :course-info="currentCourse"

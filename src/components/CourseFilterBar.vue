@@ -48,19 +48,19 @@ const handleReset = () => {
 <template>
   <div class="u-mb-4 u-p-4 u-bg-gray-50 u-rounded-lg">
     <AForm layout="inline" class="u-flex u-flex-wrap u-gap-4">
-      <AFormItem label="課程名稱">
+      <AFormItem label="課程名稱" class="u-w-full md:u-w-auto">
         <AInput
           v-model:value="internalKeyword"
           placeholder="輸入課程名稱關鍵字"
-          style="width: 200px"
+          class="u-w-full md:u-w-200px"
           allow-clear
         />
       </AFormItem>
 
-      <AFormItem label="授課老師">
+      <AFormItem label="授課老師" class="u-w-full md:u-w-auto">
         <ASelect
           v-model:value="internalTeacher"
-          style="width: 180px"
+          class="u-w-full md:u-w-180px"
           placeholder="選擇授課老師"
           allow-clear
           show-search

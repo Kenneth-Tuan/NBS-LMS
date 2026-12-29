@@ -7,6 +7,10 @@ import {
   Space as ASpace,
   Button as AButton,
   Divider as ADivider,
+  Select as ASelect,
+  Spin as ASpin,
+  Empty as AEmpty,
+  Pagination as APagination,
   Modal,
   message,
 } from "ant-design-vue";
@@ -23,30 +27,33 @@ import { useCourseStore } from "@/stores/course";
 
 const courseStore = useCourseStore();
 const { getCoursesHandler, filters, pagination } = courseStore;
-const { teacherOptions, filteredCourseData } = storeToRefs(courseStore);
+const { teacherOptions, filteredCourseData, loading } =
+  storeToRefs(courseStore);
 
 const router = useRouter();
-const loading = ref(false);
 const userStore = useUserStore();
+
+// 固定內容欄位：壓到最小寬度，剩餘空間留給課程名稱
+const compactColumn = "u-w-1% u-whitespace-nowrap";
 
 const columns = ref([
   {
     title: "課程名稱",
     dataIndex: "name",
     key: "name",
-    ellipsis: {
-      showTitle: true,
-    },
-    width: 120,
-    resizable: true,
-    maxWidth: 400,
-    minWidth: 120,
+  },
+  {
+    title: "課程代碼",
+    dataIndex: "code",
+    key: "code",
+    className: compactColumn,
+    customRender: ({ record }) => record.code || "-",
   },
   {
     title: "授課老師名稱",
     dataIndex: "teacher",
     key: "teacher",
-    width: 120,
+    className: compactColumn,
     customRender: ({ text, record }) => {
       return record.teacher || "未指定";
     },
@@ -55,14 +62,14 @@ const columns = ref([
     title: "學分",
     dataIndex: "credit",
     key: "credit",
-    width: 80,
+    className: compactColumn,
     sorter: (a, b) => a.credit - b.credit,
   },
   {
     title: "開課時間",
     dataIndex: "start_date",
     key: "start_date",
-    width: 120,
+    className: compactColumn,
     customRender: ({ text, record }) => {
       return dayjs(record.start_date).format("YYYY-MM-DD");
     },
@@ -73,7 +80,7 @@ const columns = ref([
     title: "結課時間",
     dataIndex: "end_date",
     key: "end_date",
-    width: 120,
+    className: compactColumn,
     customRender: ({ text, record }) => {
       return dayjs(record.end_date).format("YYYY-MM-DD");
     },
@@ -82,7 +89,7 @@ const columns = ref([
   {
     title: "上課時間",
     key: "weekly_schedule",
-    width: 120,
+    className: compactColumn,
     customRender: ({ text, record }) => {
       return formatWeeklySchedule(record.weekly_schedule);
     },
@@ -90,7 +97,7 @@ const columns = ref([
   {
     title: "人數",
     key: "enrollment",
-    width: 100,
+    className: compactColumn,
     customRender: ({ text, record }) => {
       return `${String(record.enrolled_count)} / ${record.enrollment_limit}`;
     },
@@ -101,12 +108,12 @@ const columns = ref([
   {
     title: "狀態",
     key: "status",
-    width: 100,
+    className: compactColumn,
   },
   {
     title: "操作",
     key: "actions",
-    width: 200,
+    className: compactColumn,
     fixed: "right",
   },
 ]);
@@ -168,10 +175,6 @@ const canDeleteCourse = computed(() => {
   );
 });
 
-const isStudent = computed(() => {
-  return userStore.userProfile?.userRole === UserRole.Student;
-});
-
 const deleteCourseHandler = async (course_id) => {
   Modal.confirm({
     title: "確認刪除",
@@ -200,22 +203,44 @@ const deleteCourseHandler = async (course_id) => {
     },
   });
 };
-function handleResizeColumn(w, col) {
-  col.width = w;
+
+// 手機版排序選項；桌機版由表頭排序，兩者共用 currentSorter
+const sortOptions = [
+  { label: "開課時間：新到舊", value: "start_date:descend" },
+  { label: "開課時間：舊到新", value: "start_date:ascend" },
+  { label: "結課時間：新到舊", value: "end_date:descend" },
+  { label: "結課時間：舊到新", value: "end_date:ascend" },
+  { label: "學分：多到少", value: "credit:descend" },
+  { label: "學分：少到多", value: "credit:ascend" },
+];
+
+const currentSorter = ref({ field: "start_date", order: "descend" });
+
+const mobileSort = computed({
+  get: () =>
+    currentSorter.value.order
+      ? `${currentSorter.value.field}:${currentSorter.value.order}`
+      : "start_date:descend",
+  set: (value) => {
+    const [field, order] = value.split(":");
+    currentSorter.value = { field, order };
+    pagination.current = 1;
+    getCoursesHandler(pagination, currentSorter.value);
+  },
+});
+
+const listTop = ref(null);
+
+async function handleMobilePageChange(page, pageSize) {
+  pagination.current = page;
+  pagination.pageSize = pageSize;
+  await getCoursesHandler(pagination, currentSorter.value);
+  listTop.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function handleTableChange(
-  pagination,
-  filters,
-  sorter,
-  { action, currentDataSource }
-) {
-  // console.log("test value: ", pagination, filters, sorter, {
-  //   action,
-  //   currentDataSource,
-  // });
-
-  getCoursesHandler(pagination, sorter);
+function handleTableChange(tablePagination, tableFilters, sorter) {
+  currentSorter.value = { field: sorter.field, order: sorter.order };
+  getCoursesHandler(tablePagination, sorter);
 }
 
 onMounted(async () => {
@@ -251,12 +276,14 @@ onMounted(async () => {
         :pagination="pagination"
         bordered
         size="small"
-        @resizeColumn="handleResizeColumn"
-        class="u-overflow-x-hidden"
+        class="u-overflow-x-auto"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
+          <template v-if="column.key === 'name'">
+            <div class="u-min-w-10em u-break-words">{{ record.name }}</div>
+          </template>
+          <template v-else-if="column.key === 'status'">
             <ATag
               :color="getCourseStatus(record.start_date, record.end_date).color"
             >
@@ -269,7 +296,6 @@ onMounted(async () => {
                 type="primary"
                 size="small"
                 @click="goToCourseManagementHub(record.course_id)"
-                :disabled="!record.view_permission && isStudent"
               >
                 詳細内容
               </AButton>
@@ -296,71 +322,104 @@ onMounted(async () => {
     </div>
 
     <!-- 手機版 卡片列表 -->
-    <div class="lg:u-hidden">
-      <div
-        v-for="(course, index) in filteredCourseData"
-        :key="course.id"
-        class="u-mb-3 u-rounded u-border u-p-4 u-bg-white u-shadow-gls-base"
-      >
-        <div class="u-flex u-justify-between u-items-start u-mb-3">
-          <div class="u-font-medium u-text-lg u-text-gray-600">
-            {{ course.name }}
-            <span v-if="course.code" class="u-text-gray-500">
-              [{{ course.code }}]
-            </span>
-          </div>
-          <ATag
-            :color="getCourseStatus(course.start_date, course.end_date).color"
-          >
-            {{ getCourseStatus(course.start_date, course.end_date).text }}
-          </ATag>
-        </div>
+    <div ref="listTop" class="lg:u-hidden u-scroll-mt-4rem">
+      <ASelect
+        v-model:value="mobileSort"
+        :options="sortOptions"
+        aria-label="排序方式"
+        size="large"
+        class="u-w-full u-mb-3"
+      />
 
-        <div class="u-text-sm u-text-gray-600 u-space-y-1">
-          <div>
-            授課老師：{{ course.instructor_name || course.teacher || "未指定" }}
-          </div>
-          <div>學分：{{ course.credit }}</div>
-          <div>
-            開課時間：{{ dayjs(course.start_date).format("YYYY-MM-DD") }}
-          </div>
-          <div>結課時間：{{ dayjs(course.end_date).format("YYYY-MM-DD") }}</div>
-          <div>
-            人數：{{ course.enrolled_count }} / {{ course.enrollment_limit }}
-          </div>
-          <div
-            v-if="course.weekly_schedule && course.weekly_schedule.length > 0"
-          >
-            上課時間：{{ formatWeeklySchedule(course.weekly_schedule) }}
-          </div>
-        </div>
+      <ASpin :spinning="loading">
+        <AEmpty
+          v-if="!loading && filteredCourseData.length === 0"
+          description="本頁沒有符合條件的課程"
+        />
 
-        <div class="u-flex u-justify-end u-gap-2 u-mt-4">
-          <AButton
-            type="primary"
-            size="small"
-            @click="goToCourseManagementHub(course.course_id)"
-            :disabled="!course.view_permission && isStudent"
-          >
-            詳細内容
-          </AButton>
-          <AButton
-            v-if="course.edit_permission"
-            type="default"
-            size="small"
-            @click="goToEditCourse(course.course_id)"
-          >
-            編輯
-          </AButton>
-          <AButton
-            v-if="canDeleteCourse"
-            danger
-            size="small"
-            @click="deleteCourseHandler(course.course_id)"
-          >
-            刪除
-          </AButton>
+        <div
+          v-for="course in filteredCourseData"
+          :key="course.id"
+          class="u-mb-3 u-rounded u-border u-p-4 u-bg-white u-shadow-gls-base"
+        >
+          <div class="u-flex u-justify-between u-items-start u-mb-3">
+            <div
+              class="u-font-medium u-text-lg u-text-gray-600 u-min-w-0 u-break-words"
+            >
+              {{ course.name }}
+              <span v-if="course.code" class="u-text-gray-500">
+                [{{ course.code }}]
+              </span>
+            </div>
+            <ATag
+              :color="getCourseStatus(course.start_date, course.end_date).color"
+            >
+              {{ getCourseStatus(course.start_date, course.end_date).text }}
+            </ATag>
+          </div>
+
+          <div class="u-text-sm u-text-gray-600 u-space-y-1">
+            <div>
+              授課老師：{{
+                course.instructor_name || course.teacher || "未指定"
+              }}
+            </div>
+            <div>學分：{{ course.credit }}</div>
+            <div>
+              開課時間：{{ dayjs(course.start_date).format("YYYY-MM-DD") }}
+            </div>
+            <div>
+              結課時間：{{ dayjs(course.end_date).format("YYYY-MM-DD") }}
+            </div>
+            <div>
+              人數：{{ course.enrolled_count }} / {{ course.enrollment_limit }}
+            </div>
+            <div
+              v-if="course.weekly_schedule && course.weekly_schedule.length > 0"
+            >
+              上課時間：{{ formatWeeklySchedule(course.weekly_schedule) }}
+            </div>
+          </div>
+
+          <div class="u-flex u-justify-end u-gap-2 u-mt-4">
+            <AButton
+              type="primary"
+              size="small"
+              @click="goToCourseManagementHub(course.course_id)"
+            >
+              詳細内容
+            </AButton>
+            <AButton
+              v-if="course.edit_permission"
+              type="default"
+              size="small"
+              @click="goToEditCourse(course.course_id)"
+            >
+              編輯
+            </AButton>
+            <AButton
+              v-if="canDeleteCourse"
+              danger
+              size="small"
+              @click="deleteCourseHandler(course.course_id)"
+            >
+              刪除
+            </AButton>
+          </div>
         </div>
+      </ASpin>
+
+      <div class="u-flex u-justify-center u-mt-4">
+        <APagination
+          :current="pagination.current"
+          :page-size="pagination.pageSize"
+          :total="pagination.total"
+          :disabled="loading"
+          :show-size-changer="false"
+          show-less-items
+          hide-on-single-page
+          @change="handleMobilePageChange"
+        />
       </div>
     </div>
   </div>
